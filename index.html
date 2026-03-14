@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日本生活・バイト体験共有サイト</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto+Sans+JP', sans-serif; }
+        .card-hover { transition: all 0.3s ease; border: 1px solid #f3f4f6; cursor: pointer; }
+        .card-hover:hover { transform: translateY(-5px); box-shadow: 0 12px 30px -10px rgba(0,0,0,0.1); }
+        .img-container { width: 100%; height: 200px; overflow: hidden; border-radius: 0.75rem; margin-bottom: 1rem; position: relative; }
+        .img-container img { width: 100%; height: 100%; object-fit: cover; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        
+        .sticky-close-btn { position: absolute; top: 1rem; right: 1rem; z-index: 60; }
+        .sticky-footer { position: absolute; bottom: 0; left: 0; right: 0; z-index: 50; background: linear-gradient(transparent, white 40%); padding: 2rem 2rem 1.5rem; }
+        
+        .location-tag { cursor: pointer; transition: all 0.2s; border: 1.5px solid #ef4444; }
+        .location-tag:hover { background-color: #ef4444; color: white; transform: scale(1.05); }
+        
+        .map-wrapper { width: 100%; height: 200px; border-radius: 1rem; overflow: hidden; margin-top: 1rem; border: 1px solid #eee; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-900">
+
+    <nav class="bg-red-600 p-4 text-white shadow-md sticky top-0 z-40">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2"><span>🇯🇵</span> 日本生活情報シェア</h1>
+            <button onclick="openModal()" class="bg-white text-red-600 px-6 py-2 rounded-full font-bold hover:bg-gray-100 transition shadow-lg active:scale-95">投稿する</button>
+        </div>
+    </nav>
+
+    <div class="bg-white border-b sticky top-[64px] z-30 py-3 shadow-sm">
+        <div id="filter-bar" class="container mx-auto px-6 flex gap-2 overflow-x-auto no-scrollbar"></div>
+    </div>
+
+    <main class="container mx-auto p-6">
+        <div class="flex items-center justify-between mb-8">
+            <h2 id="current-category-title" class="text-2xl font-bold border-l-4 border-red-600 pl-3 text-gray-800">すべての投稿</h2>
+        </div>
+        <div id="info-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+    </main>
+
+    <div id="detailModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onclick="closeDetailModal()">
+        <div class="bg-white rounded-3xl w-full max-w-2xl shadow-2xl relative overflow-hidden flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
+            
+            <button onclick="closeDetailModal()" class="sticky-close-btn bg-black/40 text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/60 transition shadow-lg backdrop-blur-sm">✕</button>
+
+            <div class="overflow-y-auto w-full h-full pb-24">
+                <div id="detailImage" class="w-full h-64 md:h-80 overflow-hidden">
+                    <img src="" class="w-full h-full object-cover">
+                </div>
+                <div class="p-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <div id="detailAreaTag" class="location-tag flex items-center gap-1.5 px-4 py-1.5 rounded-full text-red-600 font-bold text-sm bg-white">
+                            <span>📍</span> <span id="detailAreaText">エリア</span>
+                        </div>
+                        <span id="detailUser" class="text-gray-400">@ユーザー</span>
+                    </div>
+
+                    <h3 id="detailTitle" class="text-3xl font-bold text-gray-800 mb-2">タイトル</h3>
+                    <div id="detailPay" class="text-2xl font-bold text-red-600 mb-6">¥ 0 <span class="text-sm text-gray-400 font-normal">/ 時</span></div>
+                    
+                    <div class="bg-gray-50 p-6 rounded-2xl mb-8">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">体験記・口コミ</h4>
+                        <div class="text-gray-700 leading-relaxed whitespace-pre-wrap text-lg" id="detailNote">内容...</div>
+                    </div>
+                    
+                    <div id="mapArea">
+                        <h4 class="font-bold text-gray-800 mb-3 text-sm">位置情報</h4>
+                        <div class="map-wrapper" id="mapContainer"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sticky-footer flex justify-between items-center">
+                <p class="text-[10px] text-gray-400">※エリアをクリックすると同じ地域の投稿を検索できます</p>
+                <div class="flex gap-2">
+                    <button id="detailEditBtn" class="bg-blue-50 text-blue-600 px-5 py-2 rounded-xl font-bold hover:bg-blue-100 transition text-sm">編集</button>
+                    <button id="detailDeleteBtn" class="bg-red-50 text-red-600 px-5 py-2 rounded-xl font-bold hover:bg-red-100 transition text-sm">削除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-white p-8 rounded-3xl w-full max-w-md shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <h3 id="modalTitle" class="text-xl font-bold mb-6 text-gray-800">日本での体験をシェア</h3>
+            <form id="infoForm" class="space-y-4">
+                <div><label class="block text-sm font-semibold text-gray-600 mb-1">投稿者名</label><input id="userName" type="text" class="w-full border border-gray-200 p-3 rounded-xl outline-none" placeholder="お名前" required></div>
+                <div><label class="block text-sm font-semibold text-gray-600 mb-1">タイトル</label><input id="jobTitle" type="text" class="w-full border border-gray-200 p-3 rounded-xl outline-none" placeholder="例：カフェでのバイト" required></div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-semibold text-gray-600 mb-1">時給 (円)</label><input id="jobPay" type="number" class="w-full border border-gray-200 p-3 rounded-xl outline-none" placeholder="1200"></div>
+                    <div><label class="block text-sm font-semibold text-gray-600 mb-1">エリア</label><input id="jobArea" type="text" class="w-full border border-gray-200 p-3 rounded-xl outline-none" required placeholder="例：東京、新宿"></div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-600 mb-1">写真</label>
+                    <input id="jobImage" type="file" accept="image/*" class="hidden">
+                    <label for="jobImage" class="flex items-center justify-center w-full border-2 border-dashed border-gray-200 p-4 rounded-xl cursor-pointer">📸 写真を選択</label>
+                    <div id="imagePreviewContainer" class="mt-3 hidden relative rounded-xl overflow-hidden border">
+                        <img id="previewImg" src="" class="w-full h-40 object-cover">
+                        <div onclick="removeImage()" class="absolute top-2 right-2 bg-black/50 text-white w-6 h-6 rounded-full flex items-center justify-center cursor-pointer">✕</div>
+                    </div>
+                </div>
+                <div><label class="block text-sm font-semibold text-gray-600 mb-1">体験内容</label><textarea id="jobNote" class="w-full border border-gray-200 p-3 rounded-xl h-28 outline-none resize-none" placeholder="仕事内容や雰囲気など"></textarea></div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 py-3 text-gray-500 rounded-xl">キャンセル</button>
+                    <button type="button" id="submitBtn" onclick="handleFormSubmit()" class="flex-1 bg-gray-800 text-white py-3 rounded-xl font-bold">保存する</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+<script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxApyKYoOETvWzPqaYGp4z8CKml6NZ3avT3hiNWe-90THxuaPMxmXMiMXh2NcxC41-1sg/exec"; 
+    const DEFAULT_CARD_IMG = "https://static.vecteezy.com/system/resources/thumbnails/021/498/763/small/japanese-landscape-beautful-background-with-mountains-and-torii-traditional-japanese-gate-background-with-clouds-postcard-template-vector.jpg"; 
+
+    let dataStore = [];
+    let currentFilter = "すべて";
+    let currentEditId = null;
+
+    async function fetchFromSheet() {
+        const list = document.getElementById('info-list');
+        list.innerHTML = `<div class="col-span-full text-center py-20 text-gray-400 animate-pulse">読み込み中...</div>`;
+        try {
+            const response = await fetch(GAS_URL + "?t=" + Date.now());
+            dataStore = await response.json();
+            renderApp();
+        } catch (error) { list.innerHTML = `<div class="col-span-full text-center py-20 text-red-400">失敗しました。</div>`; }
+    }
+
+    function renderCards() {
+        const list = document.getElementById('info-list');
+        const filteredData = currentFilter === "すべて" ? dataStore : dataStore.filter(i => i.area === currentFilter);
+        list.innerHTML = filteredData.map(item => `
+            <div class="bg-white p-5 rounded-3xl card-hover relative flex flex-col group" onclick="showDetails('${item.id}')">
+                <div class="img-container"><img src="${item.image && item.image.startsWith('data:image') ? item.image : DEFAULT_CARD_IMG}"></div>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-start">
+                        <span class="bg-red-50 text-red-600 text-[10px] font-bold px-3 py-1 rounded-full">${item.area}</span>
+                        <span class="text-[10px] text-gray-400">@${item.user}</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800 line-clamp-1">${item.title}</h3>
+                    <div class="text-lg font-bold text-red-600">¥ ${item.pay || '相談'} <span class="text-xs text-gray-400">/ 時</span></div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function showDetails(id) {
+        const item = dataStore.find(i => String(i.id) === String(id));
+        if (!item) return;
+
+        document.getElementById('detailImage').querySelector('img').src = (item.image && item.image.startsWith('data:image')) ? item.image : DEFAULT_CARD_IMG;
+        document.getElementById('detailAreaText').innerText = item.area;
+        document.getElementById('detailUser').innerText = "@" + item.user;
+        document.getElementById('detailTitle').innerText = item.title;
+        document.getElementById('detailPay').innerHTML = `¥ ${item.pay || '相談'} <span class="text-sm text-gray-400 font-normal">/ 時</span>`;
+        document.getElementById('detailNote').innerText = item.note || "詳細情報はありません。";
+
+        document.getElementById('detailAreaTag').onclick = () => { closeDetailModal(); setFilter(item.area); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+        const safeArea = encodeURIComponent(item.area + " Japan");
+        document.getElementById('mapContainer').innerHTML = `<iframe width="100%" height="100%" src="https://maps.google.com/maps?q=${safeArea}&t=&z=14&ie=UTF8&iwloc=&output=embed" frameborder="0" scrolling="no"></iframe>`;
+
+        document.getElementById('detailEditBtn').onclick = () => { closeDetailModal(); editItem(id); };
+        
+        // 修改刪除邏輯：增加視覺反饋
+        const deleteBtn = document.getElementById('detailDeleteBtn');
+        deleteBtn.innerText = "削除"; 
+        deleteBtn.disabled = false;
+        deleteBtn.onclick = () => deleteItem(id, deleteBtn);
+
+        document.getElementById('detailModal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden'; 
+    }
+
+    function closeDetailModal() { document.getElementById('detailModal').classList.add('hidden'); document.body.style.overflow = 'auto'; }
+
+    async function deleteItem(id, btn) {
+        if (confirm("本当に削除しますか？")) {
+            // 視覺回饋：變更文字並禁用按鈕
+            btn.innerText = "削除中...";
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            try {
+                await fetch(GAS_URL, { 
+                    method: "POST", 
+                    mode: "no-cors", 
+                    body: JSON.stringify({ action: "delete", id: String(id) }) 
+                });
+                
+                // 刪除成功後的操作
+                closeDetailModal();
+                fetchFromSheet(); // 重新抓取資料
+            } catch (e) {
+                alert("エラーが発生しました。");
+                btn.innerText = "削除";
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+    }
+
+    async function handleFormSubmit() {
+        const user = document.getElementById('userName').value;
+        const title = document.getElementById('jobTitle').value;
+        const pay = document.getElementById('jobPay').value;
+        const area = document.getElementById('jobArea').value;
+        const note = document.getElementById('jobNote').value;
+        const previewImg = document.getElementById('previewImg');
+        const finalImage = previewImg.src.startsWith('data:image') ? previewImg.src : "";
+        if (!title || !area || !user) return alert("必須項目を入力してください！");
+        const isEdit = currentEditId !== null;
+        const entry = { action: isEdit ? "edit" : "add", id: isEdit ? String(currentEditId) : Math.random().toString(36).substr(2, 8).toUpperCase(), user, title, pay, area, note, image: finalImage };
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.innerText = "保存中...";
+        submitBtn.disabled = true;
+        try {
+            await fetch(GAS_URL, { method: "POST", mode: "no-cors", body: JSON.stringify(entry) });
+            alert("成功しました！"); closeModal(); setTimeout(fetchFromSheet, 1500);
+        } catch (e) { alert("エラーが発生しました。"); }
+        finally { submitBtn.innerText = "保存する"; submitBtn.disabled = false; }
+    }
+
+    function editItem(id) {
+        const item = dataStore.find(i => String(i.id) === String(id));
+        if (!item) return;
+        currentEditId = id;
+        document.getElementById('modalTitle').innerText = "投稿を編集";
+        document.getElementById('userName').value = item.user;
+        document.getElementById('jobTitle').value = item.title;
+        document.getElementById('jobPay').value = item.pay;
+        document.getElementById('jobArea').value = item.area;
+        document.getElementById('jobNote').value = item.note;
+        if (item.image) { document.getElementById('previewImg').src = item.image; document.getElementById('imagePreviewContainer').classList.remove('hidden'); }
+        openModal();
+    }
+
+    function openModal() { document.getElementById('modal').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('modal').classList.add('hidden'); document.getElementById('infoForm').reset(); removeImage(); currentEditId = null; }
+    function removeImage() { document.getElementById('jobImage').value = ""; document.getElementById('imagePreviewContainer').classList.add('hidden'); document.getElementById('previewImg').src = ""; }
+    function setFilter(area) { currentFilter = area; document.getElementById('current-category-title').innerText = area === "すべて" ? "すべての投稿" : `${area} の投稿`; renderApp(); }
+    function renderFilterBar() {
+        const bar = document.getElementById('filter-bar');
+        const areas = ["すべて", ...new Set(dataStore.map(item => item.area))];
+        bar.innerHTML = areas.map(area => `<button onclick="setFilter('${area}')" class="px-5 py-1.5 rounded-full text-sm font-medium transition whitespace-nowrap ${currentFilter === area ? 'bg-red-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}">${area}</button>`).join('');
+    }
+    function renderApp() { renderFilterBar(); renderCards(); }
+    document.getElementById('jobImage').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => { document.getElementById('previewImg').src = ev.target.result; document.getElementById('imagePreviewContainer').classList.remove('hidden'); };
+            reader.readAsDataURL(file);
+        }
+    });
+    fetchFromSheet();
+</script>
+</body>
+</html>
